@@ -1,10 +1,7 @@
-
 const jwt = require("jsonwebtoken");
 const SuperAdmin = require("../models/SuperAdmin");
 const { sendOTP, verifyOTP } = require("../utils/msg91");
 
-// Normalize Indian mobile numbers.
-// The database stores numbers with country code.
 function normalizeMobile(value) {
   let mobile = String(value || "").replace(/\D/g, "");
 
@@ -14,17 +11,15 @@ function normalizeMobile(value) {
     mobile = "91" + mobile.slice(1);
   }
 
-  if (!/^[1-9]\d{9,14}$/.test(mobile)) {
-    return null;
-  }
-
-  return mobile;
+  return /^[1-9]\d{9,14}$/.test(mobile)
+    ? mobile
+    : null;
 }
 
 function setSession(res, admin) {
   const token = jwt.sign(
     {
-      id: admin._id.toString(),
+      id: admin.id,
       role: "super_admin",
     },
     process.env.JWT_SECRET,
@@ -40,7 +35,6 @@ function setSession(res, admin) {
   });
 }
 
-// SEND OTP
 exports.sendOTP = async (req, res) => {
   try {
     const mobile = normalizeMobile(req.body.mobile);
@@ -52,10 +46,7 @@ exports.sendOTP = async (req, res) => {
       });
     }
 
-    const admin = await SuperAdmin.findOne({
-      mobile,
-      isActive: true,
-    });
+    const admin = await SuperAdmin.findActiveByMobile(mobile);
 
     if (!admin) {
       return res.status(403).json({
@@ -67,15 +58,13 @@ exports.sendOTP = async (req, res) => {
     const result = await sendOTP(mobile);
 
     if (result?.type !== "success") {
-      console.error("MSG91 send OTP rejected:", result);
-
       return res.status(502).json({
         success: false,
-        message: "Unable to send OTP. Please try again.",
+        message: "Unable to send OTP",
       });
     }
 
-    return res.status(200).json({
+    return res.json({
       success: true,
       message: "OTP sent successfully",
     });
@@ -87,12 +76,11 @@ exports.sendOTP = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "OTP service temporarily unavailable",
+      message: "OTP service unavailable",
     });
   }
 };
 
-// VERIFY OTP
 exports.verifyOTP = async (req, res) => {
   try {
     const mobile = normalizeMobile(req.body.mobile);
@@ -105,10 +93,7 @@ exports.verifyOTP = async (req, res) => {
       });
     }
 
-    const admin = await SuperAdmin.findOne({
-      mobile,
-      isActive: true,
-    });
+    const admin = await SuperAdmin.findActiveByMobile(mobile);
 
     if (!admin) {
       return res.status(403).json({
@@ -119,20 +104,20 @@ exports.verifyOTP = async (req, res) => {
 
     const result = await verifyOTP(mobile, otp);
 
-    // MSG91 can return HTTP 200 even for invalid OTP.
     if (result?.type !== "success") {
       return res.status(401).json({
         success: false,
-        message: result?.message || "Invalid or expired OTP",
+        message: "Invalid or expired OTP",
       });
     }
 
     setSession(res, admin);
 
-    return res.status(200).json({
+    return res.json({
       success: true,
       message: "Login successful",
       admin: {
+        id: admin.id,
         mobile: admin.mobile,
         role: admin.role,
       },
@@ -145,18 +130,14 @@ exports.verifyOTP = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "OTP verification service unavailable",
+      message: "OTP verification failed",
     });
   }
 };
 
-// CURRENT ADMIN
 exports.getMe = async (req, res) => {
   try {
-    const admin = await SuperAdmin.findOne({
-      _id: req.admin.id,
-      isActive: true,
-    }).select("mobile role");
+    const admin = await SuperAdmin.findById(req.admin.id);
 
     if (!admin) {
       return res.status(401).json({
@@ -170,6 +151,8 @@ exports.getMe = async (req, res) => {
       admin,
     });
   } catch (error) {
+    console.error("Get admin error:", error.message);
+
     return res.status(500).json({
       success: false,
       message: "Unable to fetch admin",
@@ -177,7 +160,6 @@ exports.getMe = async (req, res) => {
   }
 };
 
-// LOGOUT
 exports.logout = (req, res) => {
   res.clearCookie("master_admin_token", {
     httpOnly: true,

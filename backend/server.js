@@ -2,19 +2,16 @@ require("dotenv").config();
 
 const express = require("express");
 const cors = require("cors");
-const mongoose = require("mongoose");
 const cookieParser = require("cookie-parser");
 
+const pool = require("./config/db");
 const SuperAdmin = require("./models/SuperAdmin");
 const authRoutes = require("./routes/authRoutes");
 
 const app = express();
 
-// Check required environment variables
 const requiredEnv = [
-  "MONGODB_URI",
-  "MSG91_AUTH_KEY",
-  "MSG91_TEMPLATE_ID",
+  "DATABASE_URL",
   "SUPER_ADMIN_MOBILE",
   "JWT_SECRET",
 ];
@@ -25,7 +22,6 @@ for (const key of requiredEnv) {
   }
 }
 
-// Normalize the bootstrap admin number
 function normalizeMobile(value) {
   let mobile = String(value).replace(/\D/g, "");
 
@@ -36,7 +32,7 @@ function normalizeMobile(value) {
   }
 
   if (!/^[1-9]\d{9,14}$/.test(mobile)) {
-    throw new Error("Invalid SUPER_ADMIN_MOBILE format");
+    throw new Error("Invalid SUPER_ADMIN_MOBILE");
   }
 
   return mobile;
@@ -53,46 +49,47 @@ app.use(
 app.use(express.json());
 app.use(cookieParser());
 
-// Health check
+// Server Health check
 app.get("/", (req, res) => {
   res.json({
     success: true,
-    message: "Master Admin Dashboard Backend is running successfully!",
+    message: "Master Admin Dashboard Backend is now in running state!",
+    database: "PostgreSQL",
   });
 });
 
-// Authentication routes
+// Authentication APIs
 app.use("/api/auth", authRoutes);
 
-// Start server after database connection
+// Start server
 async function startServer() {
   try {
-    await mongoose.connect(process.env.MONGODB_URI);
+    // Verify PostgreSQL connection
+    await pool.query("SELECT NOW()");
 
-    console.log("Connected to MongoDB Successfully");
+    console.log("Connected to PostgreSQL Successfully");
 
-    // Bootstrap the first authorized super admin.
-    // Existing records are not overwritten.
+    // Create super-admin table
+    await SuperAdmin.createTable();
+
+    console.log("Super Admin table initialized");
+
+    // Register initial super admin
     const mobile = normalizeMobile(
       process.env.SUPER_ADMIN_MOBILE
     );
 
-    await SuperAdmin.updateOne(
-      { mobile },
-      {
-        $setOnInsert: {
-          mobile,
-          role: "super_admin",
-          isActive: true,
-        },
-      },
-      { upsert: true }
-    );
+    const admin = await SuperAdmin.createSuperAdmin(mobile);
+
+    if (!admin) {
+      throw new Error(
+        "Configured super admin is inactive. Reactivate it manually."
+      );
+    }
 
     console.log("Super Admin initialized successfully");
 
     const PORT = process.env.PORT || 5000;
-
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
     });

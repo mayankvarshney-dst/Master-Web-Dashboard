@@ -1,22 +1,47 @@
 
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+} from "react-router-dom";
+
+import Login from "./pages/Login";
+import Dashboard from "./pages/Dashboard";
+
+import PublicRoute from "./components/PublicRoute";
+import ProtectedRoute from "./components/ProtectedRoute";
+
 function App() {
   return (
-    <div className="min-h-screen flex items-center justify-center">
-      <div className="text-center">
-        <h1 className="text-6xl font-bold text-indigo-600 italic">
-          Master Admin Dashboard
-        </h1>
+    <BrowserRouter>
+      <Routes>
 
-        <p className="mt-3 text-2xl text-gray-600">
-          Centralized Management System
-        </p>
+        {/* Default route */}
+        <Route
+          path="/"
+          element={<Navigate to="/login" replace />}
+        />
 
-        <button className="mt-6 rounded-lg bg-blue-600 px-6 py-3 text-white">
-          Setup Successful
-        </button>
-      </div>
-    </div>
-  )
+        {/* Public routes */}
+        <Route element={<PublicRoute />}>
+          <Route path="/login" element={<Login />} />
+        </Route>
+
+        {/* Protected routes */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="/dashboard" element={<Dashboard />} />
+        </Route>
+
+        {/* Unknown routes */}
+        <Route
+          path="*"
+          element={<Navigate to="/login" replace />}
+        />
+
+      </Routes>
+    </BrowserRouter>
+  );
 }
 
-export default App
+export default App;
