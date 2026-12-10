@@ -1,26 +1,39 @@
 
 import { useEffect, useState } from "react";
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { authService } from "../services/authService";
 
 export default function ProtectedRoute() {
+  const location = useLocation();
   const [status, setStatus] = useState("loading");
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     let active = true;
 
     authService.getMe()
       .then((data) => {
-        if (active) {
-          setStatus(
-            data.admin?.role === "super_admin"
-              ? "authenticated"
-              : "unauthorized"
-          );
+        if (!active) return;
+
+        const user = data.admin || data.user || data.data?.user;
+
+        if (user) {
+          setStatus("authenticated");
+        } else {
+          setMessage("Please log in to continue.");
+          setStatus("unauthorized");
         }
       })
-      .catch(() => {
-        if (active) setStatus("unauthorized");
+      .catch((error) => {
+        if (!active) return;
+
+        setMessage(
+          error.status === 401
+            ? "Your session has expired. Please log in again."
+            : "Unable to verify your session. Please log in again."
+        );
+
+        setStatus("unauthorized");
       });
 
     return () => {
@@ -30,21 +43,28 @@ export default function ProtectedRoute() {
 
   if (status === "loading") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F3F6FC]">
-        <div className="text-center">
-          <div className="w-9 h-9 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="mt-4 text-gray-500 text-sm">
-            Verifying admin session...
-          </p>
-        </div>
+      <div className="min-h-screen bg-[#0b1020] flex items-center justify-center">
+        <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
-  if (status !== "authenticated") {
-    return <Navigate to="/login" replace />;
+  if (status === "unauthorized") {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{
+          from: {
+            pathname: location.pathname,
+            search: location.search,
+            hash: location.hash,
+          },
+          message,
+        }}
+      />
+    );
   }
 
   return <Outlet />;
 }
-    

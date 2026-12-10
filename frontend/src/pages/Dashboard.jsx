@@ -1,419 +1,462 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Activity, useCallback, useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { RefreshCw, AppWindow, LucideGraphPath, ActivityIcon, Bitcoin, ChevronRight, ExternalLink, ChartCandlestick } from "lucide-react";
+
 import { authService } from "../services/authService";
+import Header from "../components/Header";
+import Sidebar from "../components/Sidebar";
+import NoAccess from "../components/NoAccess";
+import { canOpenDashboard } from "../utils/permissions";
 
-const departments = [
-  // { name: "Overview", icon: "⌂" },
-  { name: "HR", icon: "♙" },
-  { name: "Sales", icon: "↗" },
-  { name: "Operations", icon: "⚙" },
-  { name: "Finance", icon: "₹" },
-  { name: "Marketing", icon: "◈" },
-  { name: "Support", icon: "☏" },
-  { name: "Other", icon: "⋯" },
-];
+// Fallback URLs for known applications.
+// Prefer the URL returned by the backend dashboard record.
+const applicationUrls = {
+  crypto: "https://crypto.dilsetrader.in/",
+  "crypto-trade": "https://crypto.dilsetrader.in/",
+  "market-mover": "https://marketmovers-kappa.vercel.app/",
+  "trade-poster": "https://trade.dilsetrader.in/",
+};
 
-const applications = [
+
+const FRONTEND_APPLICATIONS = [
   {
     id: "crypto",
+    slug: "crypto",
     name: "Crypto",
-    description: "Cryptocurrency trading and management platform.",
-    category: "Trading Application",
+    icon: Bitcoin,
+    category : "Trading",
+    type: "external",
     url: "https://crypto.dilsetrader.in/",
-    icon: "₿",
-    color: "blue",
-    status: "Live",
+    description: "Access the Crypto trading platform.",
+    is_active: true,
+    order: 1,
   },
-  
   {
     id: "market-mover",
+    slug: "market-mover",
     name: "Market Mover",
-    description: "Market movement and analysis application.",
-    category: "Market Application",
+    icon: ActivityIcon,
+    category : "Trading",
+    type: "external",
     url: "https://marketmovers-kappa.vercel.app/",
-    icon: "↗",
-    color: "blue",
-    status: "Live",
+    description: "Access the Market Mover application.",
+    is_active: true,
+    order: 2,
   },
   {
     id: "trade-poster",
+    slug: "trade-poster",
     name: "Trade Poster",
-    description: "Trade posting and management application.",
-    category: "Trading Application",
+    icon: ChartCandlestick,
+    category : "Trading",
+    type: "external",
     url: "https://trade.dilsetrader.in/",
-    icon: "▤",
-    color: "blue",
-    status: "Live",
+    description: "Access the Trade Poster application.",
+    is_active: true,
+    order: 3,
   },
 ];
 
-const colorStyles = {
-  blue: {
-    icon: "bg-blue-500/15 text-blue-400",
-    glow: "group-hover:border-blue-500/50",
-    button: "bg-blue-600 hover:bg-blue-500",
-  },
-  purple: {
-    icon: "bg-purple-500/15 text-purple-400",
-    glow: "group-hover:border-purple-500/50",
-    button: "bg-purple-600 hover:bg-purple-500",
-  },
-  green: {
-    icon: "bg-emerald-500/15 text-emerald-400",
-    glow: "group-hover:border-emerald-500/50",
-    button: "bg-emerald-600 hover:bg-emerald-500",
-  },
-};
+
+function normalizeDashboardList(data) {
+  const user = data?.admin || data?.user || data?.data?.user || {};
+
+  const list =
+    data?.dashboards ||
+    user?.dashboards ||
+    data?.data?.dashboards ||
+    [];
+
+  if (!Array.isArray(list)) return [];
+
+  return list
+    .filter((item) => item && item.is_active !== false)
+    .map((item, index) => {
+      const slug = String(
+        item.slug || item.code || item.id || `dashboard-${index}`
+      ).toLowerCase();
+
+      const knownUrl = applicationUrls[slug];
+
+      return {
+        ...item,
+        id: item.id ?? slug,
+        slug,
+        name: item.name || item.title || "Dashboard",
+        department: item.department || item.department_name || "Other",
+        url: item.url || item.external_url || knownUrl || "",
+        type:
+          item.type ||
+          (item.url || item.external_url || knownUrl ? "external" : "internal"),
+        order: item.order ?? item.sort_order ?? index,
+      };
+    })
+    .sort((a, b) => a.order - b.order);
+}
+
+function getUser(data) {
+  return (
+    data?.admin ||
+    data?.user ||
+    data?.data?.user ||
+    'Super Admin'
+  );
+}
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { dashboardId } = useParams();
 
-  const [admin, setAdmin] = useState(null);
-  const [activeDepartment, setActiveDepartment] = useState("Sales");
-  const [activeApp, setActiveApp] = useState(null);
+  const [user, setUser] = useState(null);
+  const [dashboards, setDashboards] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
 
-  // Get authenticated admin
+  const [activeDashboard, setActiveDashboard] = useState(null);
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [live, setLive] = useState(true);
+
+  const [accessError, setAccessError] = useState(false);
+
+  const loadAccess = useCallback(async (showLoader = false) => {
+    if (showLoader) setRefreshing(true);
+
+    try {
+      const data = await authService.getMe();
+      const currentUser = getUser(data);
+      console.log("MY PROFILE API RESPONSE:", data);
+      console.log("DASHBOARDS:", normalizeDashboardList(data));
+
+      if (!currentUser) {
+        navigate("/login", {
+          replace: true,
+          state: { message: "Please log in to continue." },
+        });
+        return;
+      }
+
+      const apiDashboards = normalizeDashboardList(data);
+
+      const assignedDashboards =
+        apiDashboards.length > 0
+          ? apiDashboards
+          : FRONTEND_APPLICATIONS;
+
+      // setDashboards(assignedDashboards);
+
+      setUser(currentUser);
+      setDashboards(assignedDashboards);
+      setAccessError(false);
+    } catch (error) {
+      if (error?.status === 401) {
+        navigate("/login", {
+          replace: true,
+          state: {
+            message: "Your session has expired. Please log in again.",
+          },
+        });
+      } else {
+        setAccessError(true);
+      }
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [navigate]);
+
+  // Load access on entry and after route navigation.
   useEffect(() => {
-    let mounted = true;
+    loadAccess();
+  }, [location.pathname, loadAccess]);
 
-    const loadAdmin = async () => {
-      try {
-        const data = await authService.getMe();
-
-        if (mounted) {
-          setAdmin(data.admin || data.user || null);
-        }
-      } catch (error) {
-        if (mounted) {
-          navigate("/login", { replace: true });
-        }
-      } finally {
-        if (mounted) setLoading(false);
+  // Refresh access when user returns to this browser tab.
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        loadAccess(true);
       }
     };
 
-    loadAdmin();
+    window.addEventListener("focus", onVisibilityChange);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
-      mounted = false;
+      window.removeEventListener("focus", onVisibilityChange);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [navigate]);
+  }, [loadAccess]);
 
-  // Logout
+  // Resolve requested dashboard from the current URL.
+  useEffect(() => {
+    if (loading || accessError) return;
+
+    if (!dashboardId) {
+      setActiveDashboard(null);
+      return;
+    }
+
+    const match = dashboards.find((item) =>
+      String(item.id) === dashboardId ||
+      String(item.slug) === dashboardId
+    );
+
+    if (!match || !canOpenDashboard(user, match)) {
+      setActiveDashboard(null);
+      return;
+    }
+
+    setActiveDashboard(match);
+  }, [dashboardId, dashboards, user, loading, accessError]);
+
+  const handleSelectDashboard = (dashboard) => {
+    if (!canOpenDashboard(user, dashboard)) {
+      navigate("/no-access");
+      return;
+    }
+
+    const identifier = dashboard.slug || dashboard.id;
+
+    navigate(`/dashboard/${encodeURIComponent(identifier)}`);
+    setMobileOpen(false);
+  };
+
+  const closeDashboard = () => {
+    navigate("/dashboard");
+  };
+
   const handleLogout = async () => {
     try {
       setLogoutLoading(true);
       await authService.logout();
-      navigate("/login", { replace: true });
+
+      navigate("/login", {
+        replace: true,
+        state: { message: "You have been logged out successfully." },
+      });
     } catch (error) {
-      alert(error.message || "Unable to logout.");
+      console.error("Logout failed:", error);
+      window.alert(error.message || "Unable to logout. Please try again.");
     } finally {
       setLogoutLoading(false);
     }
   };
 
-  // Open application inside dashboard
-  const openApplication = (app) => {
-    if (!app.url) {
-      alert(`${app.name} URL has not been configured yet.`);
-      return;
-    }
-
-    setActiveApp(app);
-  };
-
-  // Return to application cards
-  const closeApplication = () => {
-    setActiveApp(null);
-  };
+  const applications = useMemo(
+    () => dashboards.filter((item) => canOpenDashboard(user, item)),
+    [dashboards, user]
+  );
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0b1020] flex items-center justify-center">
+      <div className="h-screen bg-[#0b1020] flex items-center justify-center">
         <div className="text-center">
-          <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-gray-400 mt-4 text-sm">
-            Loading Master Admin...
+          <RefreshCw className="animate-spin mx-auto text-blue-500" size={32} />
+          <p className="text-slate-400 mt-4 text-sm">
+            Loading your workspace...
           </p>
         </div>
       </div>
     );
   }
 
-  const displayName =
-    admin?.name ||
-    admin?.fullName ||
-    "Super Admin";
+  if (accessError) {
+    return (
+      <div className="h-screen bg-[#0b1020] flex items-center justify-center p-5">
+        <div className="text-center max-w-sm">
+          <p className="text-white font-semibold">
+            Unable to load your workspace
+          </p>
+          <p className="text-slate-400 text-sm mt-2">
+            Please check your connection and try again.
+          </p>
+          <button
+            onClick={() => loadAccess(true)}
+            className="mt-5 px-5 py-3 bg-blue-600 rounded-xl text-white text-sm"
+          >
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // A URL was entered directly but the user is not assigned to it.
+  if (dashboardId && !activeDashboard) {
+    return <NoAccess />;
+  }
 
   return (
-    <div className="min-h-screen bg-[#0b1020] text-white flex">
+    <div className="h-screen overflow-hidden bg-[#0b1020] text-white flex">
 
-      {/* SIDEBAR */}
-      <aside className="w-[250px] min-h-screen bg-[#101629] border-r border-white/10 flex flex-col shrink-0">
+      <Sidebar
+        user={user}
+        dashboards={dashboards}
+        activeDashboard={activeDashboard}
+        onSelectDashboard={handleSelectDashboard}
+        onLogout={handleLogout}
+        logoutLoading={logoutLoading}
+        collapsed={collapsed}
+        onToggleCollapse={() => setCollapsed((value) => !value)}
+        mobileOpen={mobileOpen}
+        onCloseMobile={() => setMobileOpen(false)}
+        onOpenAdmin={() => navigate("/admin")}
+      />
 
-        {/* BRAND */}
-        <div className="h-[82px] px-6 flex items-center gap-3 border-b border-white/10">
-          <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-xl font-bold">
-            M
-          </div>
+      <main className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
 
-          <div>
-            <h2 className="font-bold tracking-wide">
-              MASTER ADMIN
-            </h2>
-            <p className="text-[10px] text-gray-500 tracking-[2px]">
-              MANAGEMENT SYSTEM
-            </p>
-          </div>
-        </div>
+        <Header
+          user={user}
+          activeDashboard={activeDashboard}
+          onMenuClick={() => setMobileOpen(true)}
+          onLogout={handleLogout}
+          logoutLoading={logoutLoading}
+          live={live}
+          onToggleLive={() => setLive((value) => !value)}
+          onSettings={() => navigate("/settings")}
+          onMyDevices={() => navigate("/my-devices")}
+          onCloseDashboard={closeDashboard}
+        />
 
-        {/* ADMIN INFO */}
-        <div className="px-5 py-5 border-b border-white/10">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold">
-              {displayName.charAt(0).toUpperCase()}
-            </div>
+        {/* APPLICATION WORKSPACE */}
+        {activeDashboard ? (
+          activeDashboard.url ? (
+            <section className="flex-1 min-h-0 flex flex-col overflow-hidden bg-white">
 
-            <div>
-              <p className="text-sm font-semibold">
-                {displayName}
-              </p>
-              <p className="text-xs text-gray-500">
-                Super Administrator
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* DEPARTMENTS */}
-        <div className="px-4 pt-6 pb-2">
-          <p className="text-[10px] font-bold text-gray-500 tracking-[2px] uppercase px-3">
-            Departments
-          </p>
-        </div>
-
-        <nav className="flex-1 px-3 space-y-1">
-          {departments.map((department) => (
-            <button
-              key={department.name}
-              onClick={() => {
-                setActiveDepartment(department.name);
-                setActiveApp(null);
-              }}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm transition ${
-                activeDepartment === department.name && !activeApp
-                  ? "bg-blue-600 text-white shadow-lg shadow-blue-900/30"
-                  : "text-gray-400 hover:text-white hover:bg-white/5"
-              }`}
-            >
-              <span className="text-lg w-5 text-center">
-                {department.icon}
-              </span>
-
-              {department.name}
-            </button>
-          ))}
-        </nav>
-
-        {/* SIDEBAR BOTTOM */}
-        <div className="p-4 border-t border-white/10">
-          <button
-            onClick={handleLogout}
-            disabled={logoutLoading}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm text-red-400 hover:bg-red-500/10 transition disabled:opacity-50"
-          >
-            <span className="text-lg">↪</span>
-            {logoutLoading ? "Logging out..." : "Logout"}
-          </button>
-
-          <p className="text-[10px] text-gray-600 text-center mt-4">
-            Master Admin Dashboard © 2026
-          </p>
-        </div>
-      </aside>
-
-      {/* MAIN CONTENT */}
-      <main className="flex-1 min-w-0">
-
-        {/* TOP HEADER */}
-        <header className="h-[82px] bg-[#101629] border-b border-white/10 px-6 md:px-9 flex items-center justify-between">
-
-          <div>
-            {activeApp ? (
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={closeApplication}
-                  className="text-gray-400 hover:text-white text-sm"
-                >
-                  ← Back
-                </button>
-
-                <span className="text-gray-600">/</span>
-
-                <h2 className="font-semibold">
-                  {activeApp.name}
-                </h2>
-              </div>
-            ) : (
-              <>
-                <h1 className="text-xl font-bold">
-                  Hey, {displayName}.
-                </h1>
-                <p className="text-xs text-gray-500 mt-1">
-                  Welcome to your Master Admin workspace.
-                </p>
-              </>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-xs font-semibold text-emerald-400">
-              LIVE
-            </span>
-          </div>
-        </header>
-
-        {/* APPLICATION VIEW */}
-        {activeApp ? (
-          <div className="h-[calc(100vh-82px)] flex flex-col">
-
-            <div className="px-5 py-3 bg-[#151c30] border-b border-white/10 flex items-center justify-between">
-              <div>
-                <p className="font-semibold text-sm">
-                  {activeApp.name}
-                </p>
-                <p className="text-xs text-gray-500">
-                  Running inside Master Admin
-                </p>
-              </div>
-
-              <button
-                onClick={closeApplication}
-                className="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-sm"
-              >
-                Close Application
-              </button>
-            </div>
-
-            <div className="flex-1 bg-white relative">
-              <iframe
-                key={activeApp.id}
-                src={activeApp.url}
-                title={activeApp.name}
-                className="w-full h-full border-0"
-                allow="clipboard-read; clipboard-write; fullscreen"
-                referrerPolicy="strict-origin-when-cross-origin"
-              />
-            </div>
-          </div>
-        ) : (
-
-          /* APPLICATION DASHBOARD */
-          <div className="p-6 md:p-10">
-
-            {/* PAGE HEADING */}
-            <div className="mb-9">
-              <p className="text-blue-400 text-xs font-semibold tracking-[2px] uppercase">
-                {activeDepartment} Department
-              </p>
-
-              <h2 className="text-3xl font-bold mt-2">
-                Applications
-              </h2>
-
-              <p className="text-gray-400 text-sm mt-2">
-                Access and manage your connected business applications.
-              </p>
-            </div>
-
-            {/* APPLICATION CARDS */}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-
-              {applications.map((app) => {
-                const styles = colorStyles[app.color];
-
-                return (
-                  <div
-                    key={app.id}
-                    className={`group bg-[#1c2337] border border-white/10 rounded-2xl p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl ${styles.glow}`}
-                  >
-
-                    <div className="flex items-start justify-between">
-
-                      <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-3xl font-bold ${styles.icon}`}>
-                        {app.icon}
-                      </div>
-
-                      <span className={`text-[10px] font-semibold px-3 py-1.5 rounded-full ${
-                        app.url
-                          ? "bg-emerald-500/10 text-emerald-400"
-                          : "bg-amber-500/10 text-amber-400"
-                      }`}>
-                        {app.status}
-                      </span>
-                    </div>
-
-                    <div className="mt-7">
-                      <p className="text-xs text-gray-500 font-medium uppercase tracking-wider">
-                        {app.category}
-                      </p>
-
-                      <h3 className="text-xl font-bold mt-2">
-                        {app.name}
-                      </h3>
-
-                      <p className="text-sm text-gray-400 leading-6 mt-3 min-h-[48px]">
-                        {app.description}
-                      </p>
-                    </div>
-
-                    <div className="border-t border-white/10 mt-6 pt-5">
-                      <button
-                        onClick={() => openApplication(app)}
-                        disabled={!app.url}
-                        className={`w-full py-3 rounded-xl text-sm font-semibold transition ${
-                          app.url
-                            ? `${styles.button} text-white`
-                            : "bg-white/5 text-gray-500 cursor-not-allowed"
-                        }`}
-                      >
-                        {app.url
-                          ? "Open Application →"
-                          : "URL Not Configured"}
-                      </button>
-                    </div>
-
-                  </div>
-                );
-              })}
-
-            </div>
-
-            {/* BOTTOM INFORMATION */}
-            <div className="mt-10 bg-[#151c30] border border-white/10 rounded-2xl p-6">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center text-xl">
-                  ⓘ
+              <div className="h-12 shrink-0 px-4 bg-[#151c30] border-b border-white/10 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  <span className="text-xs text-slate-300">
+                    {activeDashboard.name} Workspace
+                  </span>
                 </div>
 
-                <div>
-                  <h3 className="font-semibold text-sm">
-                    Centralized Application Access
-                  </h3>
+                <button
+                  onClick={() =>
+                    window.open(
+                      activeDashboard.url,
+                      "_blank",
+                      "noopener,noreferrer"
+                    )
+                  }
+                  className="text-slate-400 hover:text-white hover:cursor-pointer flex items-center justify-center gap-1"
+                >
+                  Open Separately <ExternalLink size={18} className="inline-block ml-1 -mt-1" />
+                </button>
+              </div>
 
-                  <p className="text-gray-500 text-xs mt-1">
-                    All your business applications will be accessible from one secure workspace.
+              <div className="flex-1 min-h-0 overflow-hidden bg-white">
+                <iframe
+                  key={activeDashboard.id}
+                  src={activeDashboard.url}
+                  title={activeDashboard.name}
+                  className="block w-full h-full border-0"
+                  scrolling="auto"
+                  allow="clipboard-read; clipboard-write; fullscreen"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                />
+              </div>
+            </section>
+          ) : (
+            <section className="flex-1 overflow-y-auto p-8">
+              <h2 className="text-xl font-semibold">
+                {activeDashboard.name}
+              </h2>
+              <p className="text-slate-400 mt-2">
+                This dashboard is assigned, but no page URL is configured.
+              </p>
+            </section>
+          )
+        ) : (
+          /* APPLICATION HOME */
+          <section className="flex-1 min-h-0 overflow-y-auto">
+            <div className="max-w-[1500px] mx-auto p-6 md:p-10">
+
+              <div className="mb-10">
+                <p className="text-blue-400 text-xs font-semibold tracking-[2px] uppercase">
+                  Dil Se Trader Workspace
+                </p>
+
+                <h2 className="text-3xl font-bold mt-3">
+                  Your Applications
+                </h2>
+
+                <p className="text-slate-400 text-sm mt-3 max-w-xl">
+                  Open the business applications assigned to your account.
+                </p>
+              </div>
+
+              {refreshing && (
+                <p className="text-xs text-blue-400 mb-4">
+                  Updating your access...
+                </p>
+              )}
+
+              {applications.length === 0 ? (
+                <div className="bg-[#151c30] border border-white/[0.08] rounded-2xl p-8 text-center">
+                  <AppWindow size={34} className="mx-auto text-slate-500" />
+                  <h3 className="font-semibold mt-4">
+                    No dashboards assigned yet
+                  </h3>
+                  <p className="text-sm text-slate-400 mt-2">
+                    Please contact your admin.
                   </p>
                 </div>
-              </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                  {applications.map((app) => (
+                    <article
+                      key={app.id}
+                      className="group bg-[#1c2337] border border-white/[0.08] rounded-2xl p-6 transition hover:-translate-y-1 hover:border-blue-500/40 hover:shadow-xl hover:shadow-black/20"
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="w-14 h-14 rounded-2xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
+                          <app.icon size={27} />
+                        </div>
+
+                        {app.url && (
+                          <span className="text-[10px] font-semibold px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-400">
+                            <span className="inline-flex items-center gap-1 text-xs">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                             {' '} Connected
+                            </span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-7">
+                        <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-[1.5px]">
+                          {app.category || app.department || ""}
+                        </p>
+<h3 className="text-xl font-bold mt-2">
+                          {app.name}
+                        </h3>
+
+                        <p className="text-sm text-slate-400 leading-6 mt-3 min-h-[48px]">
+                          {app.description ||
+                            "Open your assigned workspace and tools."}
+                        </p>
+                      </div>
+
+                      <div className="border-t border-white/[0.08] mt-6 pt-5">
+                        <button
+                          onClick={() => handleSelectDashboard(app)}
+                          className="w-full py-3 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-500 text-white transition flex items-center justify-center gap-2"
+                        >
+                          Open Application
+                          <span><ChevronRight className="w-4 h-4" /></span>
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+
             </div>
-
-          </div>
+          </section>
         )}
-
       </main>
     </div>
   );

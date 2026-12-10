@@ -1,44 +1,35 @@
+
 import { useEffect, useState } from "react";
 import { Navigate, Outlet } from "react-router-dom";
 import { authService } from "../services/authService";
 
 export default function PublicRoute() {
-  const [status, setStatus] = useState("checking");
+  const [status, setStatus] = useState("loading");
 
   useEffect(() => {
     let active = true;
 
-    const checkAuthentication = async () => {
-      try {
-        await authService.getMe();
+    authService.getMe()
+      .then((data) => {
+        if (!active) return;
 
-        if (active) {
-          setStatus("authenticated");
-        }
-      } catch (error) {
-        if (active) {
-          setStatus("unauthenticated");
-        }
-      }
-    };
+        const user = data.admin || data.user || data.data?.user;
 
-    checkAuthentication();
+        setStatus(user ? "authenticated" : "unauthenticated");
+      })
+      .catch(() => {
+        if (active) setStatus("unauthenticated");
+      });
 
     return () => {
       active = false;
     };
   }, []);
 
-  if (status === "checking") {
+  if (status === "loading") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F3F6FC]">
-        <div className="text-center">
-          <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
-
-          <p className="mt-4 text-gray-500 text-sm">
-            Checking authentication...
-          </p>
-        </div>
+      <div className="min-h-screen bg-[#0b1020] flex items-center justify-center">
+        <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
