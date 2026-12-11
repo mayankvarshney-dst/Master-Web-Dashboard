@@ -74,9 +74,9 @@ export default function Sidebar({
           onSelectDashboard(dashboard);
           onCloseMobile();
         }}
-        className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm transition ${selected
-          ? "bg-blue-600 text-white shadow-lg shadow-blue-950/30"
-          : "text-slate-400 hover:text-white hover:bg-white/[0.06]"
+        className={`w-full flex justify-center items-center gap-3 px-3 py-3 rounded-xl text-sm transition ${selected
+          ? "bg-blue-600 text-white shadow-lg shadow-blue-950/30 "
+          : "text-slate-400 hover:text-white hover:bg-white/[0.06] border border-transparent transition border-white/[0.08]"
           }`}
       >
         <Icon size={19} className="shrink-0" />
@@ -180,7 +180,7 @@ export default function Sidebar({
         )}
 
         {/* NAVIGATION */}
-        <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-6">
+        <nav className="flex-1 overflow-y-auto px-4 py-5 space-y-6">
           {Object.entries(groupedDashboards).map(
             ([department, items]) => {
               const DepartmentIcon =
@@ -200,7 +200,7 @@ export default function Sidebar({
                     </div>
                   )}
 
-                  <div className="space-y-1">
+                  <div className="space-y-2">
                     {items.map(renderDashboard)}
                   </div>
                 </section>
@@ -229,7 +229,7 @@ export default function Sidebar({
                   onOpenAdmin();
                   onCloseMobile();
                 }}
-                className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-white/[0.06]"
+                className="w-full flex justify-center items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-white/[0.06] border border-transparent transition border-white/[0.08]"
               >
                 <ShieldCheck size={19} />
                 {!collapsed && <span>Admin Panel</span>}
@@ -239,10 +239,10 @@ export default function Sidebar({
         </nav>
 
         {/* FOOTER */}
-        <div className="p-3 border-t border-white/[0.08] space-y-2">
+        <div className="p-4 border-t border-white/[0.08] space-y-2">
           <button
             onClick={onToggleCollapse}
-            className="hidden lg:flex w-full items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-white/[0.06]"
+            className="hidden lg:flex w-full justify-start items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-white/[0.06]"
           >
             {collapsed ? (
               <PanelLeftOpen size={19} />

@@ -44,6 +44,8 @@ export function canManageStaff(user) {
 }
 
 export function canOpenDashboard(user, dashboard) {
+  // Super Admin can access every application.
+  if (canManageStaff(user)) return true;
   if (!dashboard || dashboard.is_active === false) {
     return false;
   }

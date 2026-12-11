@@ -6,7 +6,11 @@ import { authService } from "../services/authService";
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import NoAccess from "../components/NoAccess";
-import { canOpenDashboard } from "../utils/permissions";
+import {
+  canOpenDashboard,
+  canManageStaff,
+} from "../utils/permissions";
+import applicationService from "../services/applicationService";
 
 // Fallback URLs for known applications.
 // Prefer the URL returned by the backend dashboard record.
@@ -24,7 +28,7 @@ const FRONTEND_APPLICATIONS = [
     slug: "crypto",
     name: "Crypto",
     icon: Bitcoin,
-    category : "Trading",
+    category: "Trading",
     type: "external",
     url: "https://crypto.dilsetrader.in/",
     description: "Access the Crypto trading platform.",
@@ -36,7 +40,7 @@ const FRONTEND_APPLICATIONS = [
     slug: "market-mover",
     name: "Market Mover",
     icon: ActivityIcon,
-    category : "Trading",
+    category: "Trading",
     type: "external",
     url: "https://marketmovers-kappa.vercel.app/",
     description: "Access the Market Mover application.",
@@ -48,7 +52,7 @@ const FRONTEND_APPLICATIONS = [
     slug: "trade-poster",
     name: "Trade Poster",
     icon: ChartCandlestick,
-    category : "Trading",
+    category: "Trading",
     type: "external",
     url: "https://trade.dilsetrader.in/",
     description: "Access the Trade Poster application.",
@@ -99,7 +103,8 @@ function getUser(data) {
     data?.admin ||
     data?.user ||
     data?.data?.user ||
-    'Super Admin'
+    data?.data?.admin ||
+    null
   );
 }
 
@@ -125,31 +130,66 @@ export default function Dashboard() {
     if (showLoader) setRefreshing(true);
 
     try {
-      const data = await authService.getMe();
-      const currentUser = getUser(data);
-      console.log("MY PROFILE API RESPONSE:", data);
-      console.log("DASHBOARDS:", normalizeDashboardList(data));
+      const profileResponse = await authService.getMe();
+      const currentUser = getUser(profileResponse);
 
       if (!currentUser) {
-        navigate("/login", {
-          replace: true,
-          state: { message: "Please log in to continue." },
-        });
+        navigate("/login", { replace: true });
         return;
       }
 
-      const apiDashboards = normalizeDashboardList(data);
-
-      const assignedDashboards =
-        apiDashboards.length > 0
-          ? apiDashboards
-          : FRONTEND_APPLICATIONS;
-
-      // setDashboards(assignedDashboards);
-
       setUser(currentUser);
-      setDashboards(assignedDashboards);
-      setAccessError(false);
+
+      const response = canManageStaff(currentUser)
+        ? await applicationService.getAllApplications()
+        : await applicationService.getMyApplications();
+
+      const applications = Array.isArray(response?.applications)
+        ? response.applications
+        : [];
+
+      const visibleApplications = applications
+        .filter((app) => app.is_active !== false)
+        .map((app) => ({
+          ...app,
+          id: app.id,
+          slug: app.slug,
+          name: app.name,
+          category: app.category || "Other",
+          type: app.type || "external",
+          url: app.url || "",
+          description: app.description || "",
+        }));
+
+      setDashboards(visibleApplications);
+
+
+
+      // const data = await authService.getMe();
+      // const currentUser = getUser(data);
+      // // console.log("MY PROFILE API RESPONSE:", data);
+      // // console.log("DASHBOARDS:", normalizeDashboardList(data));
+
+      // if (!currentUser) {
+      //   navigate("/login", {
+      //     replace: true,
+      //     state: { message: "Please log in to continue." },
+      //   });
+      //   return;
+      // }
+
+      // const apiDashboards = normalizeDashboardList(data);
+
+      // const assignedDashboards =
+      //   apiDashboards.length > 0
+      //     ? apiDashboards
+      //     : FRONTEND_APPLICATIONS;
+
+      // // setDashboards(assignedDashboards);
+
+      // setUser(currentUser);
+      // setDashboards(assignedDashboards);
+      // setAccessError(false);
     } catch (error) {
       if (error?.status === 401) {
         navigate("/login", {
@@ -420,7 +460,7 @@ export default function Dashboard() {
                           <span className="text-[10px] font-semibold px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-400">
                             <span className="inline-flex items-center gap-1 text-xs">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                             {' '} Connected
+                              {' '}Connected
                             </span>
                           </span>
                         )}
@@ -430,7 +470,7 @@ export default function Dashboard() {
                         <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-[1.5px]">
                           {app.category || app.department || ""}
                         </p>
-<h3 className="text-xl font-bold mt-2">
+                        <h3 className="text-xl font-bold mt-2">
                           {app.name}
                         </h3>
 

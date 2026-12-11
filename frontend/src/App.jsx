@@ -7,6 +7,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import PublicRoute from "./components/PublicRoute";
 import { canManageStaff } from "./utils/permissions";
 import NoAccess from "./components/NoAccess";
+import ApplicationsManagement from "./pages/ApplicationManagement";
 
 function AdminAccessRoute() {
   const [user, setUser] = React.useState(null);
@@ -57,6 +58,7 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/dashboard/:dashboardId" element={<Dashboard />} />
+          <Route path="/applications" element={<ApplicationsManagement />} />
 
           <Route path="/no-access" element={<NoAccess />} />
 

@@ -7,6 +7,8 @@ const cookieParser = require("cookie-parser");
 const pool = require("./config/db");
 const SuperAdmin = require("./models/SuperAdmin");
 const authRoutes = require("./routes/authRoutes");
+const applicationRoutes = require("./routes/applicationRoutes");
+const staffRoutes = require("./routes/staffRoutes");
 
 const app = express();
 
@@ -53,48 +55,95 @@ app.use(cookieParser());
 app.get("/", (req, res) => {
   res.json({
     success: true,
-    message: "Master Admin Dashboard Backend is now in running state!",
+    message: "Dil Se Trader - Master Admin Dashboard Backend/API is now in running state!",
     database: "PostgreSQL",
   });
 });
 
-// Authentication APIs
+// APIs Routes
 app.use("/api/auth", authRoutes);
+app.use("/api/apps", applicationRoutes);
+app.use("/api/staff", staffRoutes);
+
 
 // Start server
 async function startServer() {
   try {
-    // Verify PostgreSQL connection
     await pool.query("SELECT NOW()");
+    console.log("Connected to PostgreSQL successfully.");
 
-    console.log("Connected to PostgreSQL Successfully");
-
-    // Create super-admin table
+    // Existing Super Admin table
     await SuperAdmin.createTable();
+    console.log("Super Admin table initialized.");
 
-    console.log("Super Admin table initialized");
+    // Department and staff tables
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS departments (
+        id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        name VARCHAR(120) NOT NULL UNIQUE,
+        slug VARCHAR(120) NOT NULL UNIQUE,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `);
 
-    // Register initial super admin
-    const mobile = normalizeMobile(
-      process.env.SUPER_ADMIN_MOBILE
-    );
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS staff (
+        id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        full_name VARCHAR(150) NOT NULL,
+        mobile VARCHAR(15) NOT NULL UNIQUE,
+        email VARCHAR(180) UNIQUE,
+        department_id BIGINT
+          REFERENCES departments(id) ON DELETE SET NULL,
+        role VARCHAR(50) NOT NULL DEFAULT 'employee',
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `);
 
+    await pool.query(`
+      CREATE INDEX IF NOT EXISTS idx_staff_department
+      ON staff(department_id);
+    `);
+
+    // Initial departments
+    await pool.query(`
+      INSERT INTO departments (name, slug)
+      VALUES
+        ('HR', 'hr'),
+        ('Sales', 'sales'),
+        ('Operations', 'operations'),
+        ('Finance', 'finance'),
+        ('Marketing', 'marketing'),
+        ('Support', 'support'),
+        ('Trading', 'trading'),
+        ('Other', 'other')
+      ON CONFLICT (slug) DO NOTHING;
+    `);
+
+    console.log("Departments and Staff tables initialized.");
+
+    // Ensure initial Super Admin exists
+    const mobile = normalizeMobile(process.env.SUPER_ADMIN_MOBILE);
     const admin = await SuperAdmin.createSuperAdmin(mobile);
 
     if (!admin) {
       throw new Error(
-        "Configured super admin is inactive. Reactivate it manually."
+        "Configured Super Admin is inactive. Reactivate it manually."
       );
     }
 
-    console.log("Super Admin initialized successfully");
+    console.log("Super Admin initialized successfully.");
 
     const PORT = process.env.PORT || 5000;
+
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
     });
   } catch (error) {
-    console.error("Server startup failed:", error.message);
+    console.error("Server startup failed:", error);
     process.exit(1);
   }
 }

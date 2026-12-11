@@ -4,7 +4,7 @@ const rateLimit = require("express-rate-limit");
 const router = express.Router();
 
 const authController = require("../controllers/authController");
-const superAdminAuth = require("../middleware/superAdminAuth");
+const authenticateUser = require("../middleware/authenticateUser");
 
 const sendOtpLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -28,28 +28,9 @@ const verifyOtpLimiter = rateLimit({
   },
 });
 
-router.post(
-  "/send-otp",
-  sendOtpLimiter,
-  authController.sendOTP
-);
-
-router.post(
-  "/verify-otp",
-  verifyOtpLimiter,
-  authController.verifyOTP
-);
-
-router.get(
-  "/me",
-  superAdminAuth,
-  authController.getMe
-);
-
-router.post(
-  "/logout",
-  superAdminAuth,
-  authController.logout
-);
+router.post("/send-otp", sendOtpLimiter, authController.sendOTP);
+router.post("/verify-otp", verifyOtpLimiter, authController.verifyOTP);
+router.get("/me", authenticateUser, authController.getMe);
+router.post("/logout", authenticateUser, authController.logout);
 
 module.exports = router;

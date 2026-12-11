@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const SuperAdmin = require("../models/SuperAdmin");
+const Staff = require("../models/Staff");
 const { sendOTP, verifyOTP } = require("../utils/msg91");
 
 function normalizeMobile(value) {
@@ -11,16 +12,30 @@ function normalizeMobile(value) {
     mobile = "91" + mobile.slice(1);
   }
 
-  return /^[1-9]\d{9,14}$/.test(mobile)
-    ? mobile
-    : null;
+  return /^[1-9]\d{9,14}$/.test(mobile) ? mobile : null;
 }
 
-function setSession(res, admin) {
+async function findLoginAccount(mobile) {
+  const admin = await SuperAdmin.findActiveByMobile(mobile);
+
+  if (admin) {
+    return { account: admin, role: "super_admin" };
+  }
+
+  const staff = await Staff.findActiveByMobile(mobile);
+
+  if (staff) {
+    return { account: staff, role: "employee" };
+  }
+
+  return null;
+}
+
+function setSession(res, account, role) {
   const token = jwt.sign(
     {
-      id: admin.id,
-      role: "super_admin",
+      id: account.id,
+      role,
     },
     process.env.JWT_SECRET,
     { expiresIn: "1d" }
@@ -42,16 +57,16 @@ exports.sendOTP = async (req, res) => {
     if (!mobile) {
       return res.status(400).json({
         success: false,
-        message: "Enter a valid mobile number",
+        message: "Enter a valid mobile number.",
       });
     }
 
-    const admin = await SuperAdmin.findActiveByMobile(mobile);
+    const loginAccount = await findLoginAccount(mobile);
 
-    if (!admin) {
+    if (!loginAccount) {
       return res.status(403).json({
         success: false,
-        message: "This number is not authorized",
+        message: "This number is not authorized.",
       });
     }
 
@@ -60,13 +75,13 @@ exports.sendOTP = async (req, res) => {
     if (result?.type !== "success") {
       return res.status(502).json({
         success: false,
-        message: "Unable to send OTP",
+        message: "Unable to send OTP.",
       });
     }
 
     return res.json({
       success: true,
-      message: "OTP sent successfully",
+      message: "OTP sent successfully.",
     });
   } catch (error) {
     console.error(
@@ -76,7 +91,7 @@ exports.sendOTP = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "OTP service unavailable",
+      message: "OTP service unavailable.",
     });
   }
 };
@@ -89,16 +104,16 @@ exports.verifyOTP = async (req, res) => {
     if (!mobile || !/^\d{4,9}$/.test(otp)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid mobile number or OTP",
+        message: "Invalid mobile number or OTP.",
       });
     }
 
-    const admin = await SuperAdmin.findActiveByMobile(mobile);
+    const loginAccount = await findLoginAccount(mobile);
 
-    if (!admin) {
+    if (!loginAccount) {
       return res.status(403).json({
         success: false,
-        message: "Unauthorized access",
+        message: "Unauthorized access.",
       });
     }
 
@@ -107,19 +122,24 @@ exports.verifyOTP = async (req, res) => {
     if (result?.type !== "success") {
       return res.status(401).json({
         success: false,
-        message: "Invalid or expired OTP",
+        message: "Invalid or expired OTP.",
       });
     }
 
-    setSession(res, admin);
+    const { account, role } = loginAccount;
+
+    setSession(res, account, role);
 
     return res.json({
       success: true,
-      message: "Login successful",
-      admin: {
-        id: admin.id,
-        mobile: admin.mobile,
-        role: admin.role,
+      message: "Login successful.",
+      user: {
+        id: account.id,
+        mobile: account.mobile,
+        role,
+        full_name: account.full_name || null,
+        department_id: account.department_id || null,
+        department_name: account.department_name || null,
       },
     });
   } catch (error) {
@@ -130,34 +150,17 @@ exports.verifyOTP = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "OTP verification failed",
+      message: "OTP verification failed.",
     });
   }
 };
 
 exports.getMe = async (req, res) => {
-  try {
-    const admin = await SuperAdmin.findById(req.admin.id);
-
-    if (!admin) {
-      return res.status(401).json({
-        success: false,
-        message: "Admin account unavailable",
-      });
-    }
-
-    return res.json({
-      success: true,
-      admin,
-    });
-  } catch (error) {
-    console.error("Get admin error:", error.message);
-
-    return res.status(500).json({
-      success: false,
-      message: "Unable to fetch admin",
-    });
-  }
+  return res.json({
+    success: true,
+    admin: req.user,
+    user: req.user,
+  });
 };
 
 exports.logout = (req, res) => {
@@ -170,6 +173,6 @@ exports.logout = (req, res) => {
 
   return res.json({
     success: true,
-    message: "Logged out successfully",
+    message: "Logged out successfully.",
   });
 };
