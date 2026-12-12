@@ -1,5 +1,6 @@
 import { LayoutDashboard, Users, TrendingUp, Settings, Wallet, Megaphone, Headset, MoreHorizontal, LogOut, ShieldCheck, ChevronRight, ExternalLink, AppWindow, Bitcoin, Activity, Menu, X, PanelLeftClose, PanelLeftOpen, ChartCandlestick, } from "lucide-react";
 import { canManageStaff, canOpenDashboard } from "../utils/permissions";
+import { getApplicationIcon } from "../utils/applicationIcons";
 
 const departmentIcons = {
   HR: Users,
@@ -38,6 +39,7 @@ export default function Sidebar({
   mobileOpen,
   onCloseMobile,
   onOpenAdmin,
+  onOpenApplications,
 }) {
   const groupedDashboards = dashboards.reduce((groups, dashboard) => {
     const department = dashboard.department || "Other";
@@ -56,7 +58,7 @@ export default function Sidebar({
   const renderDashboard = (dashboard) => {
     if (!canOpenDashboard(user, dashboard)) return null;
 
-    const Icon = getDashboardIcon(dashboard);
+    const Icon = getApplicationIcon(dashboard);
     const selected =
       activeDashboard?.id === dashboard.id ||
       activeDashboard?.slug === dashboard.slug;
@@ -223,6 +225,20 @@ export default function Sidebar({
                 </p>
               )}
 
+              <div className="space-y-2">
+
+              <button
+                title={collapsed ? "Applications Management" : undefined}
+                onClick={() => {
+                  onOpenApplications?.();
+                  onCloseMobile();
+                }}
+                className="w-full flex items-center justify-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-white/[0.06] border border-transparent transition border-white/[0.08] "
+              >
+                <AppWindow size={19} />
+                {!collapsed && <span>Applications</span>}
+              </button>
+
               <button
                 title={collapsed ? "Admin Panel" : undefined}
                 onClick={() => {
@@ -234,6 +250,7 @@ export default function Sidebar({
                 <ShieldCheck size={19} />
                 {!collapsed && <span>Admin Panel</span>}
               </button>
+              </div>
             </section>
           )}
         </nav>

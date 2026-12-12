@@ -10,6 +10,7 @@ import {
   canOpenDashboard,
   canManageStaff,
 } from "../utils/permissions";
+import { getApplicationIcon } from "../utils/applicationIcons";
 import applicationService from "../services/applicationService";
 
 // Fallback URLs for known applications.
@@ -126,6 +127,7 @@ export default function Dashboard() {
 
   const [accessError, setAccessError] = useState(false);
 
+
   const loadAccess = useCallback(async (showLoader = false) => {
     if (showLoader) setRefreshing(true);
 
@@ -140,16 +142,22 @@ export default function Dashboard() {
 
       setUser(currentUser);
 
-      const response = canManageStaff(currentUser)
+      const isSuperAdmin = canManageStaff(currentUser);
+
+      const response = isSuperAdmin
         ? await applicationService.getAllApplications()
         : await applicationService.getMyApplications();
 
-      const applications = Array.isArray(response?.applications)
-        ? response.applications
-        : [];
+      // Support common API response formats.
+      const applications = Array.isArray(response)
+        ? response
+        : response?.applications ||
+        response?.data?.applications ||
+        response?.data?.data?.applications ||
+        (Array.isArray(response?.data) ? response.data : []);
 
       const visibleApplications = applications
-        .filter((app) => app.is_active !== false)
+        .filter((app) => app && app.is_active !== false)
         .map((app) => ({
           ...app,
           id: app.id,
@@ -157,40 +165,23 @@ export default function Dashboard() {
           name: app.name,
           category: app.category || "Other",
           type: app.type || "external",
-          url: app.url || "",
+          url: app.url || app.external_url || "",
           description: app.description || "",
+          // Convert backend icon names into actual React components.
+          // icon:
+          //   app.icon === "bitcoin" ? Bitcoin :
+          //     app.icon === "activity" ? ActivityIcon :
+          //       app.icon === "chart-candlestick" ? ChartCandlestick :
+          //         AppWindow,
+          icon: getApplicationIcon(app),
         }));
 
       setDashboards(visibleApplications);
+      setAccessError(false);
 
-
-
-      // const data = await authService.getMe();
-      // const currentUser = getUser(data);
-      // // console.log("MY PROFILE API RESPONSE:", data);
-      // // console.log("DASHBOARDS:", normalizeDashboardList(data));
-
-      // if (!currentUser) {
-      //   navigate("/login", {
-      //     replace: true,
-      //     state: { message: "Please log in to continue." },
-      //   });
-      //   return;
-      // }
-
-      // const apiDashboards = normalizeDashboardList(data);
-
-      // const assignedDashboards =
-      //   apiDashboards.length > 0
-      //     ? apiDashboards
-      //     : FRONTEND_APPLICATIONS;
-
-      // // setDashboards(assignedDashboards);
-
-      // setUser(currentUser);
-      // setDashboards(assignedDashboards);
-      // setAccessError(false);
     } catch (error) {
+      console.error("Dashboard access loading failed:", error);
+
       if (error?.status === 401) {
         navigate("/login", {
           replace: true,
@@ -207,10 +198,11 @@ export default function Dashboard() {
     }
   }, [navigate]);
 
+
   // Load access on entry and after route navigation.
   useEffect(() => {
     loadAccess();
-  }, [location.pathname, loadAccess]);
+  }, [loadAccess]);
 
   // Refresh access when user returns to this browser tab.
   useEffect(() => {
@@ -343,6 +335,7 @@ export default function Dashboard() {
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
         onOpenAdmin={() => navigate("/admin")}
+        onOpenApplications={() => navigate("/applications")}
       />
 
       <main className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">

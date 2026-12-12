@@ -24,6 +24,7 @@ import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import NoAccess from "../components/NoAccess";
 import { canManageStaff } from "../utils/permissions";
+import { getApplicationIcon } from "../utils/applicationIcons";
 
 const emptyForm = {
   name: "",
@@ -118,7 +119,12 @@ export default function ApplicationsManagement() {
         applicationService.getDepartments(),
       ]);
 
-      setApps(getList(appsResponse, "applications"));
+      const applicationList = getList(appsResponse, "applications");
+
+      setApps(applicationList);
+      setDashboards(
+        applicationList.filter((app) => app && app.is_active !== false)
+      );
       setDepartments(getList(departmentsResponse, "departments"));
     } catch (err) {
       if (err?.status === 401) {
@@ -354,6 +360,7 @@ export default function ApplicationsManagement() {
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
         onOpenAdmin={() => navigate("/admin")}
+        onOpenApplications={() => navigate("/applications")}
       />
 
       <main className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
@@ -542,7 +549,10 @@ export default function ApplicationsManagement() {
                           <td className="px-6 py-4">
                             <div className="flex items-center gap-3">
                               <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
-                                <AppWindow size={19} />
+                                {(() => {
+                                  const Icon = getApplicationIcon(app);
+                                  return <Icon size={19} />;
+                                })()}
                               </div>
                               <div className="min-w-0">
                                 <p className="font-semibold text-white">{app.name}</p>
@@ -592,7 +602,10 @@ export default function ApplicationsManagement() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
-                          <AppWindow size={23} />
+                          {(() => {
+                            const Icon = getApplicationIcon(app);
+                            return <Icon size={23} />;
+                          })()}
                         </div>
                         <StatusPill active={app.is_active} />
                       </div>
@@ -848,11 +861,10 @@ function StatCard({ icon: Icon, label, value, detail, accent = "text-blue-400" }
 
 function StatusPill({ active }) {
   return (
-    <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold ${
-      active
+    <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold ${active
         ? "bg-emerald-500/10 text-emerald-400"
         : "bg-slate-500/10 text-slate-400"
-    }`}>
+      }`}>
       <span className={`w-1.5 h-1.5 rounded-full ${active ? "bg-emerald-400" : "bg-slate-500"}`} />
       {active ? "Active" : "Inactive"}
     </span>

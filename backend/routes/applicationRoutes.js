@@ -1,11 +1,9 @@
-
 const express = require("express");
 const router = express.Router();
 
 const superAdminAuth = require("../middleware/superAdminAuth");
 const authenticateUser = require("../middleware/authenticateUser");
 const requireApplicationAdmin = require("../middleware/applicationAdmin");
-
 const controller = require("../controllers/applicationController");
 
 // All logged-in users can view their department's assigned apps.
