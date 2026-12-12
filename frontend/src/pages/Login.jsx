@@ -515,13 +515,12 @@ export default function Login() {
                   {Array.from({ length: 6 }).map((_, index) => (
                     <div
                       key={index}
-                      className={`h-14 md:h-16 rounded-xl border flex items-center justify-center text-2xl font-bold text-gray-900 transition ${
-                        otp.length === index
+                      className={`h-14 md:h-16 rounded-xl border flex items-center justify-center text-2xl font-bold text-gray-900 transition ${otp.length === index
                           ? "border-blue-500 ring-2 ring-blue-100"
                           : otp[index]
                             ? "border-blue-300 bg-blue-50"
                             : "border-gray-200 bg-gray-50"
-                      }`}
+                        }`}
                     >
                       {otp[index] || ""}
                     </div>

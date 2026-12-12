@@ -47,12 +47,17 @@ export default function Header({
   const name =
     user?.name ||
     user?.fullName ||
-    "Super Admin";
+    user?.full_name ||
+    user?.role === "super_admin" || user?.role === "superadmin"
+      ? "Dil Se Trader"
+      : "Super Admin";
 
   const department =
     user?.department ||
     user?.department_name ||
-    "Super Admin";
+    user?.role === "super_admin" || user?.role === "superadmin"
+      ? "Dil Se Trader"
+      : "Super Admin";
 
   return (
     <header className="h-[82px] shrink-0 bg-[#101629] border-b border-white/[0.08] px-4 md:px-7 flex items-center justify-between gap-3 relative z-30">

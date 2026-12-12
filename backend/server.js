@@ -9,6 +9,7 @@ const SuperAdmin = require("./models/SuperAdmin");
 const authRoutes = require("./routes/authRoutes");
 const applicationRoutes = require("./routes/applicationRoutes");
 const staffRoutes = require("./routes/staffRoutes");
+const departmentRoutes = require("./routes/departmentRoutes");
 
 const app = express();
 
@@ -64,6 +65,7 @@ app.get("/", (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/apps", applicationRoutes);
 app.use("/api/staff", staffRoutes);
+app.use("/api/departments", departmentRoutes);
 
 
 // Start server

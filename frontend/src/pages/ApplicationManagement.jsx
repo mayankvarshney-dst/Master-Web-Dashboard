@@ -361,6 +361,8 @@ export default function ApplicationsManagement() {
         onCloseMobile={() => setMobileOpen(false)}
         onOpenAdmin={() => navigate("/admin")}
         onOpenApplications={() => navigate("/applications")}
+        onOpenStaff={() => navigate("/staff")}
+        onOpenDepartments={() => navigate("/departments")}
       />
 
       <main className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
@@ -381,7 +383,7 @@ export default function ApplicationsManagement() {
             <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5">
               <div>
                 <p className="text-blue-400 text-xs font-semibold tracking-[2px] uppercase">
-                  Dil Se Trader / Administration
+                  {user?.role === "super_admin" || user?.role === "superadmin" ? "Dil Se Trader / Administration" : "Administration"}
                 </p>
                 <h2 className="text-2xl md:text-3xl font-bold mt-3">
                   Applications Management
@@ -862,8 +864,8 @@ function StatCard({ icon: Icon, label, value, detail, accent = "text-blue-400" }
 function StatusPill({ active }) {
   return (
     <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold ${active
-        ? "bg-emerald-500/10 text-emerald-400"
-        : "bg-slate-500/10 text-slate-400"
+      ? "bg-emerald-500/10 text-emerald-400"
+      : "bg-slate-500/10 text-slate-400"
       }`}>
       <span className={`w-1.5 h-1.5 rounded-full ${active ? "bg-emerald-400" : "bg-slate-500"}`} />
       {active ? "Active" : "Inactive"}

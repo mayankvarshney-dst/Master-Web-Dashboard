@@ -1,48 +1,48 @@
 import {
-  AppWindow,
-  Bitcoin,
-  Activity,
-  ChartCandlestick,
-  TrendingUp,
-  Users,
-  Wallet,
-  Megaphone,
-  Settings,
+    AppWindow,
+    Bitcoin,
+    Activity,
+    ChartCandlestick,
+    TrendingUp,
+    Users,
+    Wallet,
+    Megaphone,
+    Settings,
 } from "lucide-react";
 
 // One shared icon map for Sidebar and Dashboard.
 const applicationIconMap = {
-  // Application slugs
-  crypto: Bitcoin,
-  "crypto-trade": Bitcoin,
-  "market-mover": Activity,
-  "trade-poster": ChartCandlestick,
-  "dst-pro": TrendingUp,
+    // Application slugs
+    crypto: Bitcoin,
+    "crypto-trade": Bitcoin,
+    "market-mover": Activity,
+    "trade-poster": ChartCandlestick,
+    "dst-pro": TrendingUp,
 
-  // Backend icon names
-  bitcoin: Bitcoin,
-  activity: Activity,
-  "chart-candlestick": ChartCandlestick,
-  "trending-up": TrendingUp,
-  users: Users,
-  wallet: Wallet,
-  megaphone: Megaphone,
-  settings: Settings,
-  "app-window": AppWindow,
+    // Backend icon names
+    bitcoin: Bitcoin,
+    activity: Activity,
+    "chart-candlestick": ChartCandlestick,
+    "trending-up": TrendingUp,
+    users: Users,
+    wallet: Wallet,
+    megaphone: Megaphone,
+    settings: Settings,
+    "app-window": AppWindow,
 };
 
 export function getApplicationIcon(application) {
-  const slug = String(application?.slug || application?.code || "")
-    .toLowerCase()
-    .trim();
-  const iconName = String(application?.icon || "")
-    .toLowerCase()
-    .trim();
+    const slug = String(application?.slug || application?.code || "")
+        .toLowerCase()
+        .trim();
+    const iconName = String(application?.icon || "")
+        .toLowerCase()
+        .trim();
 
-  // Prefer the application slug so both screens always match.
-  return (
-    applicationIconMap[slug] ||
-    applicationIconMap[iconName] ||
-    AppWindow
-  );
+    // Prefer the application slug so both screens always match.
+    return (
+        applicationIconMap[slug] ||
+        applicationIconMap[iconName] ||
+        AppWindow
+    );
 }

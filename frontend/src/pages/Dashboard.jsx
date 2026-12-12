@@ -23,45 +23,44 @@ const applicationUrls = {
 };
 
 
-const FRONTEND_APPLICATIONS = [
-  {
-    id: "crypto",
-    slug: "crypto",
-    name: "Crypto",
-    icon: Bitcoin,
-    category: "Trading",
-    type: "external",
-    url: "https://crypto.dilsetrader.in/",
-    description: "Access the Crypto trading platform.",
-    is_active: true,
-    order: 1,
-  },
-  {
-    id: "market-mover",
-    slug: "market-mover",
-    name: "Market Mover",
-    icon: ActivityIcon,
-    category: "Trading",
-    type: "external",
-    url: "https://marketmovers-kappa.vercel.app/",
-    description: "Access the Market Mover application.",
-    is_active: true,
-    order: 2,
-  },
-  {
-    id: "trade-poster",
-    slug: "trade-poster",
-    name: "Trade Poster",
-    icon: ChartCandlestick,
-    category: "Trading",
-    type: "external",
-    url: "https://trade.dilsetrader.in/",
-    description: "Access the Trade Poster application.",
-    is_active: true,
-    order: 3,
-  },
-];
-
+// const FRONTEND_APPLICATIONS = [
+//   {
+//     id: "crypto",
+//     slug: "crypto",
+//     name: "Crypto",
+//     icon: Bitcoin,
+//     category: "Trading",
+//     type: "external",
+//     url: "https://crypto.dilsetrader.in/",
+//     description: "Access the Crypto trading platform.",
+//     is_active: true,
+//     order: 1,
+//   },
+//   {
+//     id: "market-mover",
+//     slug: "market-mover",
+//     name: "Market Mover",
+//     icon: ActivityIcon,
+//     category: "Trading",
+//     type: "external",
+//     url: "https://marketmovers-kappa.vercel.app/",
+//     description: "Access the Market Mover application.",
+//     is_active: true,
+//     order: 2,
+//   },
+//   {
+//     id: "trade-poster",
+//     slug: "trade-poster",
+//     name: "Trade Poster",
+//     icon: ChartCandlestick,
+//     category: "Trading",
+//     type: "external",
+//     url: "https://trade.dilsetrader.in/",
+//     description: "Access the Trade Poster application.",
+//     is_active: true,
+//     order: 3,
+//   },
+// ];
 
 function normalizeDashboardList(data) {
   const user = data?.admin || data?.user || data?.data?.user || {};
@@ -336,6 +335,8 @@ export default function Dashboard() {
         onCloseMobile={() => setMobileOpen(false)}
         onOpenAdmin={() => navigate("/admin")}
         onOpenApplications={() => navigate("/applications")}
+        onOpenStaff={() => navigate("/staff")}
+        onOpenDepartments={() => navigate("/departments")}
       />
 
       <main className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">

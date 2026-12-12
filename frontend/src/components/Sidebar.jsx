@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, TrendingUp, Settings, Wallet, Megaphone, Headset, MoreHorizontal, LogOut, ShieldCheck, ChevronRight, ExternalLink, AppWindow, Bitcoin, Activity, Menu, X, PanelLeftClose, PanelLeftOpen, ChartCandlestick, } from "lucide-react";
+import { LayoutDashboard, Users, TrendingUp, Settings, Wallet, Megaphone, Headset, MoreHorizontal, LogOut, ShieldCheck, ChevronRight, ExternalLink, AppWindow, Bitcoin, Activity, Menu, X, PanelLeftClose, PanelLeftOpen, ChartCandlestick, Building2, UserCheck, } from "lucide-react";
 import { canManageStaff, canOpenDashboard } from "../utils/permissions";
 import { getApplicationIcon } from "../utils/applicationIcons";
 
@@ -40,6 +40,8 @@ export default function Sidebar({
   onCloseMobile,
   onOpenAdmin,
   onOpenApplications,
+  onOpenStaff,
+  onOpenDepartments,
 }) {
   const groupedDashboards = dashboards.reduce((groups, dashboard) => {
     const department = dashboard.department || "Other";
@@ -164,17 +166,17 @@ export default function Sidebar({
           <div className="px-5 py-5 border-b border-white/[0.08]">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-blue-500/15 text-blue-400 flex items-center justify-center font-bold border-2 border-blue-500 shrink-0">
-                {(user?.name || user?.fullName || "S")
+                {(user?.name || user?.fullName || user?.full_name || (user?.role === "super_admin" || user?.role === "superadmin" ? "Dil Se Trader" : "S"))
                   .charAt(0)
                   .toUpperCase()}
               </div>
 
               <div className="min-w-0">
                 <p className="text-sm font-semibold truncate">
-                  {user?.name || user?.fullName || "Super Admin"}
+                  {user?.name || user?.fullName || user?.full_name || (user?.role === "super_admin" || user?.role === "superadmin" ? "Dil Se Trader" : "Super Admin")}
                 </p>
                 <p className="text-xs text-slate-500 mt-1 truncate">
-                  {user?.department || user?.department_name || "Super Admin"}
+                  {user?.department || user?.department_name || (user?.role === "super_admin" || user?.role === "superadmin" ? "Dil Se Trader" : "Super Admin")}
                 </p>
               </div>
             </div>
@@ -227,29 +229,53 @@ export default function Sidebar({
 
               <div className="space-y-2">
 
-              <button
-                title={collapsed ? "Applications Management" : undefined}
-                onClick={() => {
-                  onOpenApplications?.();
-                  onCloseMobile();
-                }}
-                className="w-full flex items-center justify-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-white/[0.06] border border-transparent transition border-white/[0.08] "
-              >
-                <AppWindow size={19} />
-                {!collapsed && <span>Applications</span>}
-              </button>
+                <button
+                  title={collapsed ? "Applications Management" : undefined}
+                  onClick={() => {
+                    onOpenApplications?.();
+                    onCloseMobile();
+                  }}
+                  className="w-full flex items-center justify-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-white/[0.06] border border-transparent transition border-white/[0.08] "
+                >
+                  <AppWindow size={19} />
+                  {!collapsed && <span>Applications</span>}
+                </button>
 
-              <button
-                title={collapsed ? "Admin Panel" : undefined}
-                onClick={() => {
-                  onOpenAdmin();
-                  onCloseMobile();
-                }}
-                className="w-full flex justify-center items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-white/[0.06] border border-transparent transition border-white/[0.08]"
-              >
-                <ShieldCheck size={19} />
-                {!collapsed && <span>Admin Panel</span>}
-              </button>
+                <button
+                  title={collapsed ? "Staff Management" : undefined}
+                  onClick={() => {
+                    onOpenStaff?.();
+                    onCloseMobile();
+                  }}
+                  className="w-full flex items-center justify-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-white/[0.06] border border-transparent transition border-white/[0.08] "
+                >
+                  <UserCheck size={19} />
+                  {!collapsed && <span>Staff</span>}
+                </button>
+
+                <button
+                  title={collapsed ? "Department Management" : undefined}
+                  onClick={() => {
+                    onOpenDepartments?.();
+                    onCloseMobile();
+                  }}
+                  className="w-full flex items-center justify-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-white/[0.06] border border-transparent transition border-white/[0.08] "
+                >
+                  <Building2 size={19} />
+                  {!collapsed && <span>Departments</span>}
+                </button>
+
+                <button
+                  title={collapsed ? "Admin Panel" : undefined}
+                  onClick={() => {
+                    onOpenAdmin();
+                    onCloseMobile();
+                  }}
+                  className="w-full flex justify-center items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-white/[0.06] border border-transparent transition border-white/[0.08]"
+                >
+                  <ShieldCheck size={19} />
+                  {!collapsed && <span>Admin Panel</span>}
+                </button>
               </div>
             </section>
           )}
